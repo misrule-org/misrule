@@ -1,0 +1,29 @@
+# spdx-license-identifier: AGPL-3.0-only
+# Copyright (C) 2025-2026 Victoria B. Sagady
+
+[workspace]
+resolver = '3'
+members = []
+
+[workspace.package]
+authors = ['Victoria B. Sagady <victoria@victoriabsagady.com>']
+edition = 2024
+rust-version = '1.101'
+publish = false
+license = 'AGPL-3.0-only'
+include = ["LICENSE*"]
+
+[workspace.dependencies]
+
+[workspace.lints.rust]
+unsafe_code = { level = "forbid", priority = 0}
+missing_docs = "deny"
+unused_crate_dependencis = "warn"
+unused_results = "deny"
+missing_debug_implementations = "deny"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
