@@ -1,9 +1,9 @@
-# spdx-license-identifier: AGPL-3.0-only
+# SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2025-2026 Victoria B. Sagady
 
 [workspace]
 resolver = '3'
-members = ["xtask","crates/misrule-core", "apps/server"]
+members = ["xtask","crates/misrule-core", "apps/server", "crates/misrule-i18n"]
 
 [workspace.package]
 authors = ['Victoria B. Sagady <victoria@victoriabsagady.com>']
@@ -14,8 +14,12 @@ license = 'AGPL-3.0-only'
 include = ["LICENSE*"]
 
 [workspace.dependencies]
+fluent-bundle = "0.16"
 thiserror ="2.0"
+unic-langid = "0.9"
 
+# local crates
+misrule-core = { path="crates/misrule-core"}
 
 [workspace.lints.rust]
 unsafe_code = { level = "forbid", priority = 0}
