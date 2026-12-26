@@ -25,3 +25,7 @@ rustc-ice-*.txt
 
 # Mac
 **/.DS_Store
+
+# Ignore local develper files
+*.local.*
+*.local
