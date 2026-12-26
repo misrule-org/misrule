@@ -1,0 +1,72 @@
+// Copyright (c) 2026 Victoria B. Sagady
+// spdx-license-identifier: AGPL-3.0-only
+
+//! Localization trait to enable i18n localizations of
+
+/// Message for translation
+#[derive(Debug, Clone, PartialEq)]
+pub struct Localizable {
+    id: &'static str,
+    arguments: Vec<(&'static str, Argument)>,
+}
+
+impl Localizable {
+    /// Returns a new [`Message`]
+    pub fn new(id: &'static str) -> Self {
+        Self {
+            id,
+            arguments: Vec::new(),
+        }
+    }
+
+    /// Attach arguments to the Message
+    pub fn with(mut self, name: &'static str, value: impl Into<Argument>) -> Self {
+        self.arguments.push((name, value.into()));
+        self
+    }
+
+    /// The Id used to look up the translation.
+    pub fn id(&self) -> &'static str {
+        self.id
+    }
+
+    /// The named values for the translation.
+    pub fn arguments(&self) -> &[(&'static str, Argument)] {
+        &self.arguments
+    }
+}
+
+/// Provides localization support for error codes.
+pub trait Localize: std::fmt::Display {
+    /// The message Id and the values its translations can use.
+    fn message(&self) -> Localizable;
+}
+
+/// Argument used to insert into translation.
+#[derive(Debug, PartialEq, Clone)]
+pub enum Argument {
+    /// A text argument like "name"
+    Text(String),
+    /// A number
+    Integer(i64),
+    /// A float
+    Float(f64),
+}
+
+impl From<&str> for Argument {
+    fn from(text: &str) -> Self {
+        Self::Text(text.to_owned())
+    }
+}
+
+impl From<i64> for Argument {
+    fn from(num: i64) -> Self {
+        Self::Integer(num)
+    }
+}
+
+impl From<usize> for Argument {
+    fn from(number: usize) -> Self {
+        Self::Integer(i64::try_from(number).unwrap_or(i64::MAX))
+    }
+}
