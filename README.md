@@ -8,6 +8,18 @@ Misrule is a suite or ecosystem of live performance software, similar to what yo
 
 Our initial (current) focus is on producing a media server for projection and video design, but hope to continue to expand the ecosystem to support sound, lighting, automation, stage management, comms and more.
 
+### The Currently Planned Ecosystem
+
+| Name | Description |
+| --- | --- |
+| FABLE | Central show server which manages cues, media, communications, inputs, outputs, and synchronization |
+| LOOM | The programming interface or desk used to control FABLE and modify the show and its contents. |
+| TELLTALE | Optional monitoring app that is used to start, restart, stop, configure, update, install MISRULE products with health checks. |
+| DREAM | A visualizer application (potentially embedded in LOOM as well) for viewing the stage/world/systems/lighting pre viz |
+| LANTERN | The render node for video/projections content. |
+| CHORUS | Audio output node for rendering/playing back audio. |
+| MARGIN | Note taking app which stores and distributes notes through FABLE to stakeholders like designers, directors, stage managers. Allows interactive note taking, sorting, commenting, with cue numbers and snapshots of show state when it's taken. |
+
 ## This Repository
 
 This repository has been set up as a `cargo workspace` hosting multiple rust crates and applications which all share dependencies and functionality. Any crates that are built to support the MISRULE ecosystem but can stand on their own and be useful to outside projects will be moved to their own repository like [`flick-time`](https://github.com/misrule-org/flick-time).
