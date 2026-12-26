@@ -36,7 +36,7 @@ Impl CueList {
 }
 ```
 
-❌ Avoid very truncated names with only one or two characters unless it is a common or easily read abbreviation. Internally in things like loops you may use variables like `i` for index where its meaning is clear, otherwise spell out `index`. Some common abbreviations are `impl`, `arr`, `prev`, `next`, `curr`.
+❌ Avoid very truncated names with only one or two characters unless it is a common or easily read abbreviation. Internally in things like loops you may use variables like `i` for index where its meaning is clear, otherwise spell out `index`. Some common abbreviations are `impl`, `arr`, `prev`, `next`, `curr`. Additionally, some idiomatic rust abbreviations such as `f` for std::fmt::Formatter where the function is short and the meaning of the variable is very clear, and follows standard rust patterns.
 
 ### Doc Comments
 
