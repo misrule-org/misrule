@@ -193,7 +193,7 @@ pub enum CatalogueError {
     },
     #[error("Missing base locale {directory}")]
     MissingBaseLocale { directory: PathBuf },
-    #[error("Source path is invalid or does not exist: {path}")]
+    #[error("Could not read locale files in {path}")]
     InvalidSourcePath { path: String, source: io::Error },
 }
 
@@ -318,5 +318,12 @@ mod tests {
         let catalogue = Catalogue::load("fr", &[fixture("shared"), fixture("app")]).unwrap();
 
         assert_eq!(catalogue.text("only-english"), "English Only")
+    }
+
+    #[test]
+    fn load_with_bad_paths_returns_invalid_source_path() {
+        let error = Catalogue::load("en-US", &[fixture("bad_path")]).unwrap_err();
+
+        assert!(matches!(error, CatalogueError::InvalidSourcePath { .. }));
     }
 }
