@@ -1,3 +1,5 @@
 [alias]
 xtask = "run --quiet --package xtask --"
 
+[env]
+MISRULE_LOCALES = { value = "locales", relative = true }
