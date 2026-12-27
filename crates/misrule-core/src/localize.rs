@@ -96,8 +96,30 @@ impl From<i64> for Argument {
     }
 }
 
-impl From<usize> for Argument {
-    fn from(number: usize) -> Self {
-        Self::Integer(i64::try_from(number).unwrap_or(i64::MAX))
-    }
+macro_rules! impl_from_ints {
+    ($($source:ty),+) => {
+        $(
+            impl From<$source> for Argument {
+                fn from(val: $source) -> Self {
+                    Self::Integer(i64::try_from(val).unwrap_or(i64::MAX))
+                }
+            }
+        )+
+    };
 }
+
+impl_from_ints!(u8, u16, u32, u128, i8, i16, i32, usize);
+
+macro_rules! impl_from_float {
+    ($($source:ty),+) => {
+        $(
+            impl From<$source> for Argument {
+                fn from(val: $source) -> Self {
+                    Self::Float(f64::try_from(val).unwrap_or(f64::MAX))
+                }
+            }
+        )+
+    };
+}
+
+impl_from_float!(f32, f64);
