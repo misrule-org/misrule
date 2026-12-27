@@ -108,7 +108,7 @@ impl From<f32> for Argument {
             return Self::Float(num as f64);
         }
 
-        // Round to 7 digits to eliminate floting point precision noise.
+        // Round to 7 digits to eliminate floating point precision noise.
         // As this is for localization and feedback, the values beyond
         // 6 should not be meaningful, but we can re-address later.
         let magnitude = num.abs().log10().floor() as i32;
