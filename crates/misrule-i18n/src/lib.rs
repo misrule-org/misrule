@@ -51,8 +51,22 @@ impl std::fmt::Debug for Catalogue {
 }
 
 impl Catalogue {
-    /// Loads a catalogue with the requested locales if they exist and a fallback base
-    /// locale, `en-US`
+    /// Loads a [`Catalogue`] with the requested locale string eg `fr-CA`
+    ///
+    /// An empty `source` list returns a blank catalogue which results in all messaegs
+    /// falling back on defaults from their [`std::fmt::Display`] or using [`Catalogue::text`] the
+    /// `id` [`str`].
+    ///
+    /// The order of sources indicates priority so that sources with the same ids in them are
+    /// overridden by the sources loaded after allowing apps to override shared for example.
+    ///
+    /// # Errors
+    ///
+    /// This function will return errors in the following situations:
+    ///
+    /// - [`CatalogueError::InvalidSourcePath`] - when there is an unreadable path, or file which
+    ///   can't be read.
+    /// - [`CatalogueError::MissingBaseLocale`] - When the base locale files for `en-US` does not exist in the sources folder.
     pub fn load(locale: &str, locale_directories: &[PathBuf]) -> Result<Self, CatalogueError> {
         let requested = parse_locale(locale)?;
         let base = parse_locale(BASE_LOCALE)?;
@@ -93,9 +107,14 @@ impl Catalogue {
         Ok(Self { bundles })
     }
 
-    /// Returns the localized text for given `message` which implements the [`Localize`] trait.
+    /// Returns the localized [`String`] for the message which implements the [`Localize`] trait.
     ///
-    /// This will fall back to the english `Display` text when there is no translation.
+    /// When the locale is something other than the base `en-US` locale, missing entries
+    /// due to the locale being invalid or missing, or the locale missing an entry will fallback
+    /// to the base locale.
+    ///
+    /// If a message does not exist in any locales it will fallback to the [`std::fmt::Display`]
+    /// of the message.
     pub fn localize(&self, message: &dyn Localize) -> String {
         let localizable = message.message();
 
