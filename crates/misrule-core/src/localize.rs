@@ -11,7 +11,7 @@ pub struct Localizable {
 }
 
 impl Localizable {
-    /// Returns a new [`Message`]
+    /// Returns a new [`Localizable`]
     pub fn new(id: &'static str) -> Self {
         Self {
             id,
