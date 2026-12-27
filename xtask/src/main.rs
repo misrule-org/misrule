@@ -1,4 +1,4 @@
-use std::{env, process::Command};
+use std::{env, path::Path, process::Command};
 
 const MIN_LINES: &str = "70";
 const IGNORE: &str = r"[/\\]main\.rs$";
@@ -13,11 +13,16 @@ fn main() {
         "coverage" => coverage(false),
         "coverage-open" => coverage(true),
         "deny" => deny(),
+        "docs" => docs(false),
+        "docs-open" => docs(true),
         "ci" => check()
             .and_then(|()| deny())
             .and_then(|()| doctest())
+            .and_then(|()| docs(false))
             .and_then(|()| coverage(false)),
-        _ => Err("usage: cargo xtask <check|test|coverage|coverage-open|deny|ci>".into()),
+        _ => Err(
+            "usage: cargo xtask <check|ci|coverage|coverage-open|deny|docs|docs-open|test>".into(),
+        ),
     };
 
     if let Err(message) = result {
@@ -30,6 +35,17 @@ fn deny() -> Result {
     cargo(&["deny", "--all-features", "check"])
 }
 
+fn docs(open: bool) -> Result {
+    // Clean up old docs.
+    cargo(&["clean", "--doc"])?;
+
+    let mut args = vec!["doc", "--no-deps", "--workspace", "--exclude", "xtask"];
+
+    if open {
+        args.extend(["--open"]);
+    }
+    cargo(&args)
+}
 fn check() -> Result {
     cargo(&["fmt", "--all", "--check"])?;
     cargo(&[
@@ -111,4 +127,21 @@ fn cargo(args: &[&str]) -> Result {
     } else {
         Err(format!("`cargo {}` failed", args.join(" ")))
     }
+}
+
+#[allow(dead_code)]
+fn packages_in(dir: &str) -> std::result::Result<Vec<String>, String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(dir);
+    let entries = std::fs::read_dir(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        if entry.path().join("Cargo.toml").is_file() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+
+    names.sort();
+    Ok(names)
 }
