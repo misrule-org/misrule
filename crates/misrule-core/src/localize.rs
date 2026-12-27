@@ -1,9 +1,11 @@
 // Copyright (c) 2026 Victoria B. Sagady
 // spdx-license-identifier: AGPL-3.0-only
 
-//! Localization trait to enable i18n localizations of
+//! This module provides a [`Localize`] trait which provides a simple interface
+//! for transporting [`Localizable`] structs with an identifier and arguments
+//! which are then passed into a localization catalogue.
 
-/// Message for translation
+/// Holds id and arguments for i18n localization
 #[derive(Debug, Clone, PartialEq)]
 pub struct Localizable {
     id: &'static str,
@@ -11,7 +13,18 @@ pub struct Localizable {
 }
 
 impl Localizable {
-    /// Returns a new [`Localizable`]
+    /// Returns [`Localizable`] with message id for i18n localization catalogue.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use misrule_core::localize::Localizable;
+    ///
+    /// let message = Localizable::new("my-message-id");
+    ///
+    /// assert_eq!(message.id(), "my-message-id");
+    /// ```
+    /// `
     pub fn new(id: &'static str) -> Self {
         Self {
             id,
@@ -19,7 +32,19 @@ impl Localizable {
         }
     }
 
-    /// Attach arguments to the Message
+    /// Append an [`Argument`] to a [`Localizable`]
+    ///
+    /// Useful for chaining arguments on creation.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use misrule_core::localize::{Localizable, Argument};
+    ///
+    /// let message = Localizable::new("my-message-id").with("arg-name",45);
+    /// assert_eq!(message.arguments()[0].0, "arg-name");
+    /// assert_eq!(message.arguments()[0].1, Argument::Integer(45));
+    /// ```
     pub fn with(mut self, name: &'static str, value: impl Into<Argument>) -> Self {
         self.arguments.push((name, value.into()));
         self
