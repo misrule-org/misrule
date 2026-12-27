@@ -96,6 +96,27 @@ impl From<i64> for Argument {
     }
 }
 
+impl From<f64> for Argument {
+    fn from(num: f64) -> Self {
+        Self::Float(num)
+    }
+}
+
+impl From<f32> for Argument {
+    fn from(num: f32) -> Self {
+        if !num.is_finite() || num == 0.0 {
+            return Self::Float(num as f64);
+        }
+
+        // Round to 7 digits to eliminate floting point precision noise.
+        // As this is for localization and feedback, the values beyond
+        // 6 should not be meaningful, but we can re-address later.
+        let magnitude = num.abs().log10().floor() as i32;
+        let scale = 10_f64.powi(6 - magnitude);
+        Self::Float(((num as f64) * scale).round() / scale)
+    }
+}
+
 macro_rules! impl_from_ints {
     ($($source:ty),+) => {
         $(
@@ -108,18 +129,35 @@ macro_rules! impl_from_ints {
     };
 }
 
-impl_from_ints!(u8, u16, u32, u128, i8, i16, i32, usize);
+impl_from_ints!(u8, u16, u32, u64, u128, i8, i16, i32, i128, usize);
 
-macro_rules! impl_from_float {
-    ($($source:ty),+) => {
-        $(
-            impl From<$source> for Argument {
-                fn from(val: $source) -> Self {
-                    Self::Float(f64::try_from(val).unwrap_or(f64::MAX))
-                }
-            }
-        )+
-    };
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn argument_from_ints() {
+        assert_eq!(Argument::from(8_u8), Argument::Integer(8));
+        assert_eq!(Argument::from(16_u16), Argument::Integer(16));
+        assert_eq!(Argument::from(32_u32), Argument::Integer(32));
+        assert_eq!(Argument::from(64_u64), Argument::Integer(64));
+        assert_eq!(Argument::from(128_u128), Argument::Integer(128));
+        assert_eq!(Argument::from(-8_i8), Argument::Integer(-8));
+        assert_eq!(Argument::from(-16_i16), Argument::Integer(-16));
+        assert_eq!(Argument::from(-32_i32), Argument::Integer(-32));
+        assert_eq!(Argument::from(-64_i64), Argument::Integer(-64));
+        assert_eq!(Argument::from(-128_i128), Argument::Integer(-128));
+    }
+
+    #[test]
+    fn argument_from_float() {
+        assert_eq!(Argument::from(1.000005_f32), Argument::Float(1.000005));
+        assert_eq!(Argument::from(-30.035_f64), Argument::Float(-30.035));
+    }
+
+    #[test]
+    fn argument_from_ints_returns_max_on_fail() {
+        assert_eq!(Argument::from(u64::MAX), Argument::Integer(i64::MAX));
+        assert_eq!(Argument::from(i128::MIN), Argument::Integer(i64::MAX));
+    }
 }
-
-impl_from_float!(f32, f64);
