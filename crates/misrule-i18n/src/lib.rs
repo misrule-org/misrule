@@ -193,8 +193,6 @@ pub enum CatalogueError {
     },
     #[error("Missing base locale {directory}")]
     MissingBaseLocale { directory: PathBuf },
-    #[error("Missing source paths, must have at least one.")]
-    MissingSourcePaths,
     #[error("Source path is invalid or does not exist: {path}")]
     InvalidSourcePath { path: String, source: io::Error },
 }
@@ -209,7 +207,6 @@ impl Localize for CatalogueError {
                 Localizable::new("catalogue-missing-base-locale")
                     .with("directory", directory.to_string_lossy().to_string())
             }
-            Self::MissingSourcePaths => Localizable::new("catalogue-missing-source-paths"),
             Self::InvalidSourcePath { path, .. } => {
                 Localizable::new("catalogue-invalid-source-path").with("path", path.as_str())
             }
