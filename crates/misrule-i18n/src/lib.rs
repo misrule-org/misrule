@@ -154,18 +154,17 @@ fn translate_with(
 
     errors.is_empty().then(|| text.into_owned())
 }
-
+/// Helper function wrapping [`LanguageIdentifier`] locale code parsing.
 fn parse_locale(locale: &str) -> Result<LanguageIdentifier, CatalogueError> {
-    let result: LanguageIdentifier =
-        locale
-            .parse()
-            .map_err(|e| CatalogueError::InvalidLanguageId {
-                locale: locale.to_owned(),
-                source: Box::new(e),
-            })?;
-    Ok(result)
+    locale
+        .parse()
+        .map_err(|e| CatalogueError::InvalidLanguageId {
+            locale: locale.to_owned(),
+            source: Box::new(e),
+        })
 }
 
+/// Grab and load all sources requested.
 fn read_sources(dir: &Path, locale: &LanguageIdentifier) -> io::Result<Vec<String>> {
     let entries = match fs::read_dir(dir.join(locale.to_string())) {
         Ok(entries) => entries,
