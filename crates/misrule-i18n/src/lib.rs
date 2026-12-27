@@ -123,8 +123,12 @@ impl Catalogue {
             .unwrap_or_else(|| message.to_string())
     }
 
-    /// Returns a localized string with no arguments or the `message_id` if no match
-    /// is found in the [`Catalogue`]
+    /// Returns the localized [`String`] for the given message id with no arguments.
+    ///
+    /// This simpler localization function is good for simple strings like buttons or labels
+    /// which do not require arguments.
+    ///
+    /// Follows the fallback path of `reuested locale`->`base locale`->`message id`
     pub fn text(&self, message_id: &'static str) -> String {
         self.localize(&Label(message_id))
     }
@@ -203,18 +207,31 @@ fn read_sources(dir: &Path, locale: &LanguageIdentifier) -> io::Result<Vec<Strin
     paths.iter().map(fs::read_to_string).collect()
 }
 
+/// Collection of errors for [`Catalogue`]
 #[derive(Debug, Error)]
-#[allow(missing_docs)]
 pub enum CatalogueError {
+    /// Indicates a failed parse of the locale to [`LanguageIdentifier`]
     #[error("Invalid language id '{locale}'")]
     InvalidLanguageId {
+        /// Desired locale string
         locale: String,
+        /// Boxed `LanguageIdentifierError`
         source: Box<dyn std::error::Error + Send + Sync>,
     },
+    /// Unable to find the base locale files
     #[error("Missing base locale {directory}")]
-    MissingBaseLocale { directory: PathBuf },
+    MissingBaseLocale {
+        /// path with missing base locale
+        directory: PathBuf,
+    },
+    /// Invalid path or locale files.
     #[error("Could not read locale files in {path}")]
-    InvalidSourcePath { path: String, source: io::Error },
+    InvalidSourcePath {
+        /// Searched path
+        path: String,
+        /// Returned [`io::Error`]
+        source: io::Error,
+    },
 }
 
 impl Localize for CatalogueError {
