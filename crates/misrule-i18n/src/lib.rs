@@ -4,11 +4,16 @@
 //! This crate provides i18n abstraction to handle localization using an underlying
 //! localization engine such as Fluent.
 
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource};
 use misrule_core::localize::{self, Localizable, Localize};
 use thiserror::Error;
 use unic_langid::LanguageIdentifier;
+
+const BASE_LOCALE: &str = "en-US";
 
 /// Fixed text that has no values and no English of its own.
 struct Label(&'static str);
@@ -46,23 +51,64 @@ impl std::fmt::Debug for Catalogue {
 }
 
 impl Catalogue {
-    /// Returns [`Catalogue`] for given language id or [`CatalogueError`]
-    pub fn new(locale: &str) -> Result<Self, CatalogueError> {
-        // Validate locale and get LanguageIdentifier
-        let _locale_id: LanguageIdentifier =
-            locale
-                .parse()
-                .map_err(|e| CatalogueError::InvalidLanguageId {
-                    locale: locale.to_owned(),
-                    source: Box::new(e),
-                })?;
+    // /// Returns [`Catalogue`] for given language id or [`CatalogueError`]
+    // pub fn new(locale: &str) -> Result<Self, CatalogueError> {
+    //     // Validate locale and get LanguageIdentifier
+    //     let _locale_id: LanguageIdentifier =
+    //         locale
+    //             .parse()
+    //             .map_err(|e| CatalogueError::InvalidLanguageId {
+    //                 locale: locale.to_owned(),
+    //                 source: Box::new(e),
+    //             })?;
+    //
+    //     // Load the correct locales .ftl if they exist.
+    //     Ok(Self {
+    //         bundles: Vec::new(),
+    //     })
+    // }
 
-        // Load the correct locales .ftl if they exist.
-        Ok(Self {
-            bundles: Vec::new(),
-        })
+    /// Loads a catalogue with the requested locales if they exist and a fallback base
+    /// locale, `en-US`
+    pub fn load(locale: &str, locale_directories: &[PathBuf]) -> Result<Self, CatalogueError> {
+        let requested = parse_locale(locale)?;
+        let base = parse_locale(BASE_LOCALE)?;
+        let mut bundles = Vec::new();
+
+        let mut base_sources = Vec::new();
+
+        let read = |dir: &Path, locale: &LanguageIdentifier| {
+            read_sources(dir, locale).map_err(|error| CatalogueError::InvalidSourcePath {
+                path: dir.to_string_lossy().to_string(),
+                source: error,
+            })
+        };
+
+        for dir in locale_directories {
+            let sources = read(dir, &base)?;
+            if sources.is_empty() {
+                return Err(CatalogueError::MissingBaseLocale {
+                    directory: dir.clone(),
+                });
+            }
+
+            base_sources.extend(sources);
+        }
+
+        if requested != base {
+            let mut requested_sources = Vec::new();
+            for dir in locale_directories {
+                requested_sources.extend(read(dir, &requested)?);
+            }
+            if !requested_sources.is_empty() {
+                bundles.push(build_bundle(requested, requested_sources));
+            }
+        }
+
+        bundles.push(build_bundle(base, base_sources));
+
+        Ok(Self { bundles })
     }
-
     /// Returns the localized text for given `message` which implements the [`Localize`] trait.
     ///
     /// This will fall back to the english `Display` text when there is no translation.
@@ -86,8 +132,21 @@ impl Catalogue {
     }
 }
 
-fn build_bundle(locale: LanguageIdentifier, source: &str) -> FluentBundle<FluentResource> {
-    todo!()
+fn build_bundle(
+    locale: LanguageIdentifier,
+    sources: impl IntoIterator<Item = impl Into<String>>,
+) -> FluentBundle<FluentResource> {
+    let mut bundle = FluentBundle::new_concurrent(vec![locale]);
+
+    for src in sources {
+        let resource = match FluentResource::try_new(src.into()) {
+            Ok(resource) => resource,
+            Err((partial, _errors)) => partial,
+        };
+        bundle.add_resource_overriding(resource)
+    }
+
+    bundle
 }
 
 /// Translation using the [`Catalogue`]'s [`FluentBundle`].
@@ -113,6 +172,34 @@ fn translate_with(
     errors.is_empty().then(|| text.into_owned())
 }
 
+fn parse_locale(locale: &str) -> Result<LanguageIdentifier, CatalogueError> {
+    let result: LanguageIdentifier =
+        locale
+            .parse()
+            .map_err(|e| CatalogueError::InvalidLanguageId {
+                locale: locale.to_owned(),
+                source: Box::new(e),
+            })?;
+    Ok(result)
+}
+
+fn read_sources(dir: &Path, locale: &LanguageIdentifier) -> io::Result<Vec<String>> {
+    let entries = match fs::read_dir(dir.join(locale.to_string())) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+
+    let mut paths = entries
+        .map(|entry| entry.map(|entry| entry.path()))
+        .collect::<io::Result<Vec<PathBuf>>>()?;
+
+    paths.retain(|path| path.extension().is_some_and(|extension| extension == "ftl"));
+    paths.sort();
+
+    paths.iter().map(fs::read_to_string).collect()
+}
+
 #[derive(Debug, Error)]
 #[allow(missing_docs)]
 pub enum CatalogueError {
@@ -121,6 +208,12 @@ pub enum CatalogueError {
         locale: String,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
+    #[error("Missing base locale {directory}")]
+    MissingBaseLocale { directory: PathBuf },
+    #[error("Missing source paths, must have at least one.")]
+    MissingSourcePaths,
+    #[error("Source path is invalid or does not exist: {path}")]
+    InvalidSourcePath { path: String, source: io::Error },
 }
 
 impl Localize for CatalogueError {
@@ -129,6 +222,14 @@ impl Localize for CatalogueError {
             Self::InvalidLanguageId { locale, .. } => {
                 Localizable::new("catalogue-invalid-language-id").with("locale", locale.as_str())
             }
+            Self::MissingBaseLocale { directory, .. } => {
+                Localizable::new("catalogue-missing-base-locale")
+                    .with("directory", directory.to_string_lossy().to_string())
+            }
+            Self::MissingSourcePaths => Localizable::new("catalogue-missing-source-paths"),
+            Self::InvalidSourcePath { path, .. } => {
+                Localizable::new("catalogue-invalid-source-path").with("path", path.as_str())
+            }
         }
     }
 }
@@ -136,6 +237,12 @@ impl Localize for CatalogueError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::{Path, PathBuf};
+    fn fixture(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name)
+    }
 
     #[derive(Debug, Error)]
     #[error("english fallback")]
@@ -148,26 +255,88 @@ mod tests {
     }
 
     #[test]
-    fn catalogue_inits_with_valid_lang_id() {
-        assert!(Catalogue::new("en-US").is_ok());
+    fn catalogue_loards_with_valid_lang_id() {
+        let catalogue = Catalogue::load("en-US", &[fixture("shared")]).unwrap();
+        assert_eq!(catalogue.localize(&FakeMessage), "Shared English")
     }
 
     #[test]
     fn localize_returns_display_on_missing_entry() {
-        let catalogue = Catalogue::new("en-US").unwrap();
+        let catalogue = Catalogue {
+            bundles: vec![build_bundle(
+                "en-US".parse().unwrap(),
+                vec!["not-it = Nope"],
+            )],
+        };
 
         assert_eq!(catalogue.localize(&FakeMessage), "english fallback");
     }
 
     #[test]
     fn text_returns_message_id_on_missing_entry() {
-        let catalogue = Catalogue::new("en-US").unwrap();
+        let catalogue = Catalogue {
+            bundles: vec![build_bundle(
+                "en-US".parse().unwrap(),
+                vec!["not-it = Nope"],
+            )],
+        };
 
         assert_eq!(catalogue.text("fake-message"), "fake-message");
     }
 
     #[test]
     fn localize_returns_proper_translation() {
-        todo!()
+        let catalogue = Catalogue {
+            bundles: vec![build_bundle(
+                "fr".parse().unwrap(),
+                vec!["fake-message = Bonjour"],
+            )],
+        };
+
+        assert_eq!(catalogue.localize(&FakeMessage), "Bonjour")
+    }
+
+    #[test]
+    fn build_bundle_overrides_sources() {
+        let bundles = vec![build_bundle(
+            "en-US".parse().unwrap(),
+            vec!["fake-message = Shared", "fake-message = App"],
+        )];
+
+        let catalogue = Catalogue { bundles };
+
+        assert_eq!(catalogue.localize(&FakeMessage), "App");
+    }
+
+    #[test]
+    fn localize_returns_correct_language() {
+        let catalogue = Catalogue::load("fr", &[fixture("shared")]).unwrap();
+
+        assert_eq!(catalogue.localize(&FakeMessage), "Shared French")
+    }
+
+    #[test]
+    fn load_errors_when_a_directory_has_no_base_locale() {
+        let result = Catalogue::load("fr", &[fixture("shared"), fixture("missing-base")]);
+
+        assert!(
+            matches!(result, Err(CatalogueError::MissingBaseLocale { directory })
+            if directory == fixture("missing-base")
+            )
+        );
+    }
+
+    #[test]
+    fn loading_multiple_sources_has_correct_override() {
+        let catalogue = Catalogue::load("en-US", &[fixture("shared"), fixture("app")]).unwrap();
+
+        assert_eq!(catalogue.localize(&FakeMessage), "App English")
+    }
+
+    #[test]
+    fn localize_missing_item_returns_base() {
+        let catalogue = Catalogue::load("fr", &[fixture("shared"), fixture("app")]).unwrap();
+
+        assert_eq!(catalogue.text("only-english"), "English Only")
     }
 }
