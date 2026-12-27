@@ -13,7 +13,8 @@ use misrule_core::localize::{self, Localizable, Localize};
 use thiserror::Error;
 use unic_langid::LanguageIdentifier;
 
-const BASE_LOCALE: &str = "en-US";
+/// Default base locale
+pub const BASE_LOCALE: &str = "en-US";
 
 /// Fixed text that has no values and no English of its own.
 struct Label(&'static str);
