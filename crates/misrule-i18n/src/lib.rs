@@ -92,6 +92,7 @@ impl Catalogue {
 
         Ok(Self { bundles })
     }
+
     /// Returns the localized text for given `message` which implements the [`Localize`] trait.
     ///
     /// This will fall back to the english `Display` text when there is no translation.
@@ -237,7 +238,7 @@ mod tests {
     }
 
     #[test]
-    fn catalogue_loards_with_valid_lang_id() {
+    fn catalogue_loads_with_valid_lang_id() {
         let catalogue = Catalogue::load("en-US", &[fixture("shared")]).unwrap();
         assert_eq!(catalogue.localize(&FakeMessage), "Shared English")
     }
