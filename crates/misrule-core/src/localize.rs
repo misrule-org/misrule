@@ -59,6 +59,12 @@ impl From<&str> for Argument {
     }
 }
 
+impl From<String> for Argument {
+    fn from(text: String) -> Self {
+        Self::Text(text)
+    }
+}
+
 impl From<i64> for Argument {
     fn from(num: i64) -> Self {
         Self::Integer(num)
