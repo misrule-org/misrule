@@ -51,23 +51,6 @@ impl std::fmt::Debug for Catalogue {
 }
 
 impl Catalogue {
-    // /// Returns [`Catalogue`] for given language id or [`CatalogueError`]
-    // pub fn new(locale: &str) -> Result<Self, CatalogueError> {
-    //     // Validate locale and get LanguageIdentifier
-    //     let _locale_id: LanguageIdentifier =
-    //         locale
-    //             .parse()
-    //             .map_err(|e| CatalogueError::InvalidLanguageId {
-    //                 locale: locale.to_owned(),
-    //                 source: Box::new(e),
-    //             })?;
-    //
-    //     // Load the correct locales .ftl if they exist.
-    //     Ok(Self {
-    //         bundles: Vec::new(),
-    //     })
-    // }
-
     /// Loads a catalogue with the requested locales if they exist and a fallback base
     /// locale, `en-US`
     pub fn load(locale: &str, locale_directories: &[PathBuf]) -> Result<Self, CatalogueError> {
