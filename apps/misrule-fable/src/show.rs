@@ -1,10 +1,12 @@
 //! The show is the core of the server, the central point of
 //! truth and connection.
 
-use std::fs;
+use std::backtrace::Backtrace;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use misrule_core::localize::{Localizable, Localize};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,13 +17,13 @@ impl ShowName {
     pub const MAX_BYTES: usize = 128;
 
     /// Returns a showname if valid,
-    pub fn new(name: &str) -> Result<Self, ShowNameError> {
+    pub fn new(name: &str) -> Result<Self, ShowError> {
         if name.is_empty() {
-            return Err(ShowNameError::Empty);
+            return Err(ShowError::EmptyShowName);
         }
 
         if name.len() > Self::MAX_BYTES {
-            return Err(ShowNameError::TooLong {
+            return Err(ShowError::ShowNameTooLong {
                 got: name.len(),
                 max: ShowName::MAX_BYTES,
             });
@@ -79,20 +81,36 @@ impl ShowName {
 }
 
 #[derive(Debug, Error)]
-pub enum ShowNameError {
+pub enum ShowError {
     #[error("Show name cannot be empty")]
-    Empty,
+    EmptyShowName,
     #[error("Name exceeds maximum bytes: Max: {max} Got: {got}")]
-    TooLong { max: usize, got: usize },
+    ShowNameTooLong { max: usize, got: usize },
+    #[error("Serialization error occurred: {source}")]
+    SerializationError {
+        #[from]
+        source: serde_json::Error,
+    },
+    #[error("An Io error has occurred: {source}")]
+    Io {
+        #[from]
+        source: io::Error,
+    },
 }
 
-impl Localize for ShowNameError {
+impl Localize for ShowError {
     fn message(&self) -> Localizable {
         match self {
-            Self::Empty => Localizable::new("showname-empty"),
-            Self::TooLong { max, got } => Localizable::new("showname-too-long")
+            Self::EmptyShowName => Localizable::new("showname-empty"),
+            Self::ShowNameTooLong { max, got } => Localizable::new("showname-too-long")
                 .with("max", *max)
                 .with("got", *got),
+            Self::SerializationError { source } => {
+                Localizable::new("show-error-serialization").with("source", source.to_string())
+            }
+            Self::Io { source } => {
+                Localizable::new("show-error-io").with("source", source.to_string())
+            }
         }
     }
 }
@@ -120,14 +138,40 @@ impl Show {
     }
 
     /// Save the show
-    pub fn save(&self, root: &Path) -> std::io::Result<()> {
+    pub fn save(&self, root: &Path) -> Result<(), ShowError> {
         let file_path = self.path(root).join("show.json");
+
+        let show_file = ShowFile::from(self);
+        let json = serde_json::to_string_pretty(&show_file)
+            .map_err(|e| ShowError::SerializationError { source: e })?;
 
         if let Some(parent) = file_path.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(file_path, "{}")?;
+        fs::write(file_path, json)?;
         Ok(())
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ShowFile {
+    name: String,
+}
+
+impl From<&Show> for ShowFile {
+    fn from(show: &Show) -> Self {
+        ShowFile {
+            name: show.name.as_str().to_owned(),
+        }
+    }
+}
+
+impl TryFrom<ShowFile> for Show {
+    type Error = ShowError;
+
+    fn try_from(value: ShowFile) -> Result<Self, Self::Error> {
+        let show_name = ShowName::new(value.name.as_str())?;
+        Ok(Show::new(show_name))
     }
 }
 
@@ -162,7 +206,7 @@ mod test {
         let result = ShowName::new(name.as_str()).unwrap_err();
         assert!(matches!(
             result,
-            ShowNameError::TooLong {
+            ShowError::ShowNameTooLong {
                 max: ShowName::MAX_BYTES,
                 got: 129
             }
@@ -193,6 +237,11 @@ mod test {
         show.save(root.path()).unwrap();
 
         let file = show.path(root.path()).join("show.json");
-        assert_eq!(std::fs::read_to_string(file).unwrap(), "{}");
+        assert_eq!(
+            std::fs::read_to_string(file).unwrap(),
+            "{\n  \"name\": \"Merchant of Venice\"\n}"
+        );
+    }
+
     }
 }

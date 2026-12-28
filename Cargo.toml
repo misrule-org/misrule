@@ -16,6 +16,8 @@ include = ["LICENSE*"]
 [workspace.dependencies]
 fluent-bundle = "0.16"
 jiff = "1.1"
+serde = { version = "1", default_feature=false, features=["derive"]}
+serde_json ="1.0"
 thiserror ="2.0"
 unic-langid = "0.9"
 
