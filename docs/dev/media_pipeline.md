@@ -8,11 +8,11 @@ Pathway for media/content provided by the user to get to FABLE and then all othe
 
 | App | Role | Receives |
 | --- | --- | --- |
-| Ingest server | Receives originals, encodes, makes proxies, keeps the version catalogue. Runs standalone or alongside FABLE/LOOM. | Originals |
-| FABLE | Writes to media objects/show files maintaining version lists and distributes proxies (maybe with help of ingest server to avoid load if its diffent. option switch) | Originals + Renditions + Proxies |
+| Ingest server | Receives originals, encodes, makes proxies, keeps an inventory/history. Runs standalone or alongside FABLE/LOOM. | Originals |
+| FABLE | Writes to media objects/show files maintaining version lists and distributes proxies (maybe with help of ingest server to avoid load if its different. Option switch) | Originals + Renditions + Proxies |
 | LOOM | Allows importing media using the UI, which then transfers the media to the ingest server along with any metadata provided by user on import | Proxies |
 | DREAM | Uses proxies for lighter weight rendering of scene and preview. | Proxies |
-| LANTERN / CHORUS | Media is stored in a per device/machine cache (shared between apps on that machine) with instructions for what is | Renditions | 
+| LANTERN / CHORUS | Media is stored in a per device/machine cache (shared between apps on that machine) | Renditions |
 
 ## Where Files Live
 
@@ -22,14 +22,17 @@ Pathway for media/content provided by the user to get to FABLE and then all othe
 | Store | Ingest server | Originals, encoded renditions, proxies |
 | Cache | Each machine | Read-only renditions shared by every app on that machine |
 
-The show folder holds only `media/<id>.json`. All media is stored in caches on the machine which may be accessed by apps. This requires systems be aware of machine/distribution so that duplicates are not created, and if ingest/FABLE/LOOM/LANTERN all live on one machine no transfers are required. 
+The show folder holds only `media/<id>.json`. All media is stored in caches on the machine which may be accessed by apps. This requires systems be aware of machine/distribution so that duplicates are not created, and if ingest/FABLE/LOOM/LANTERN all live on one machine no network transfers are required.
+
+> [!NOTE]
+> Same machine ingest and output may allow a `MOVE` instead of `COPY` of the file from ingest rendition location to the cache, improving performance and time for local operations.
 
 ## Versions and Renditions
 
 * **Version**: a content revision from the designer, identified by the hash of the original.
-* **Rendition**: a file derived from a version (e.g. video files use HAP, HAPQ, HAP Alpha, proxy), Each version id is the files hash to avoid conflict and allows for checking for errors/corruption.
+* **Rendition**: a file derived from a version (e.g. video files use HAP, HAPQ, HAP Alpha, proxy)
 
-Re-encoding at a new quality makes a new rendition, not a new version. Originals are always kept, so renditions are never made from other renditions.
+Re-encoding at a new quality makes a new rendition, not a new version. Originals are always kept, so renditions are never made from other renditions. If multiple renditions (different qualities/sizes) of a version exist, the user can choose which rendition to use on screen. Allows A/B testing of performance vs quality.
 
 ## Ingest
 
@@ -37,12 +40,12 @@ Re-encoding at a new quality makes a new rendition, not a new version. Originals
 * [ ] Wait until a watched file has stopped growing before starting.
 * [ ] Encode video to HAP, with alpha when the source has it. The show sets the default quality (HAP or HAPQ).
 * [ ] Generate proxies.
-    - [ ] Video proxied as h.264 at reasonable preview dimensions (configurable)
-    - [ ] Image proxied as jpg or png at reasonable preview dimensions (1k/2k)
-    - [ ] Audio proxies (possibly stereo mixdowns of multiwave/multitrack or from lossless formats to mp3 or other web friendly audio formats to minimize size and overhead. #NEEDS_RESEARCH)
+    - [ ] Video proxied as `H.264` at reasonable preview dimensions (configurable)
+    - [ ] Image proxied as `.jpg` or `.png` at reasonable preview dimensions (1k/2k)
+    - [ ] Audio proxies (possibly stereo mix downs of multi wave / multi track or from lossless formats to `.mp3` or other web friendly audio formats to minimize size and overhead. #NEEDS_RESEARCH)
 * [ ] Same filename as an existing item becomes a new version automatically.
 * [ ] Similar filename (version number or date) is raised as a concern for confirmation.
-* [ ] Concerns surface in FABLE, LOOM and the ingest web interface.
+* [ ] Concerns surface in FABLE, LOOM, and the ingest web interface.
 
 ## Ingest to Fable Handshake
 
@@ -54,11 +57,17 @@ Accept is idempotent by hash, so a retry after a crash cannot create a duplicate
 
 ## Versioning
 
-| State | Meaning | Triggered by | Recorded in |
-| --- | --- | --- | --- |
-| Accepted | FABLE knows the version exists and is prepared to distribute it | Ingest handshake | FABLE |
-| Staged | Proxies and Renditions have been distributed to machine caches | User push | That machine's cache |
-| Pinned | The show plays this version | User switch | `media/<id>.json` |
+| Media Version Status | Meaning |
+|---|---|
+| Accepted | Fable has accepted the version and the files are ready to transfer |
+| Staged | Renditions have been transferred and are ready to be used |
+| Pinned | This version is the current media source + resolution + format and will be used for playback, must be manually pinned, no auto replacements. |
+
+**Version Distribution**
+| On State | Action |
+| --- | --- |
+| Accepted | Proxies are distributed to all machines, priority on LOOM and DREAM |
+| Staged | Renditions are pushed to LANTERN / CHORUS machines |
 
 * A new version never becomes pinned automatically.
 * "Update available" is computed: the newest accepted version differs from the pin.
@@ -68,7 +77,14 @@ Accept is idempotent by hash, so a retry after a crash cannot create a duplicate
 
 ## Transfers
 
-Nothing moves to a machine until a user pushes it. The new versions are new files, so files potentially in use are not replaced/modified causing playback issues or crashes.
+File transfers can cause performance hits which may be undesirable while working with a show. To reduce the likelihood of interruption FABLE may decide which machine that currently holds new renditions will be the source of the transfer. If the Ingest server is busy with transcoding, it may come from FABLE, or even a dedicated media storage drive like a `NAS` for file server.
+
+- Data is transferred over the secured pipe byte for byte between machines, avoiding users having to set up file shares or other frustrating network setup.
+- Different types of media may have different transfer rules, for example:
+    - Proxies may auto transfer to LOOM and DREAM machines, but not LANTERN or CHORUS.
+    - Renditions + Proxies may only transfer to LANTERN or CHORUS on user push.
+    - Originals may be backed up to storage (replicated backup) only when show is in a non-run mode.
+- All transfers will be resemble so they may be paused if the machine being transferred to or from becomes active and the transfer would interfere with playback.
 
 | Mode | Behavior |
 | --- | --- |
@@ -92,3 +108,4 @@ Nothing moves to a machine until a user pushes it. The new versions are new file
 * Store layout on the ingest server, and how its storage is capped given originals are never deleted.
 * Which machines need which renditions, and where is that decided?
 * What does a show do when it is opened with no ingest server reachable?
+* When creating a full backup with originals should the user be able to filter the size to avoid packing super large files, with a list of skipped files included in the backup logs?
