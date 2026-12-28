@@ -1,6 +1,9 @@
 //! The show is the core of the server, the central point of
 //! truth and connection.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use misrule_core::localize::{Localizable, Localize};
 use thiserror::Error;
 
@@ -66,7 +69,7 @@ impl ShowName {
         ];
 
         for res in reserved {
-            if str.to_uppercase().contains(res) {
+            if str.eq_ignore_ascii_case(res) {
                 return true;
             }
         }
@@ -110,11 +113,41 @@ impl Show {
     pub fn get_name(&self) -> &str {
         self.name.as_str()
     }
+
+    /// Return path to the shows directory
+    pub fn path(&self, root: &Path) -> PathBuf {
+        root.join(self.name.file_name())
+    }
+
+    /// Save the show
+    pub fn save(&self, root: &Path) -> std::io::Result<()> {
+        let file_path = self.path(root).join("show.json");
+
+        if let Some(parent) = file_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(file_path, "{}")?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod test {
+    use std::path::Path;
+
     use super::*;
+
+    fn name_fixture() -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("???", "untitled"),
+            ("../../etc", "etc"),
+            ("con", "con_"),
+            ("Midsummer Night's Dream", "Midsummer_Nights_Dream"),
+            ("Les Misérables", "Les_Misérables"),
+            ("a / b", "a_b"),
+            ("falcon", "falcon"),
+        ]
+    }
 
     #[test]
     fn new_show_returns_valid_show_with_name() {
@@ -138,17 +171,28 @@ mod test {
 
     #[test]
     fn show_name_to_file_name_returns_compatible_names() {
-        let names = [
-            ("???", "untitled"),
-            ("../../etc", "etc"),
-            ("con", "con_"),
-            ("Midsummer Night's Dream", "Midsummer_Nights_Dream"),
-            ("Les Misérables", "Les_Misérables"),
-            ("a / b", "a_b"),
-        ];
-
-        for (name, output) in names {
+        for (name, output) in name_fixture() {
             assert_eq!(ShowName::new(name).unwrap().file_name(), output)
         }
+    }
+
+    #[test]
+    fn show_path_returns_valid_path() {
+        let root = Path::new("shows");
+        for (name, output) in name_fixture() {
+            let show = Show::new(ShowName::new(name).unwrap());
+            assert_eq!(show.path(root), root.join(output), "input: {name:?}");
+        }
+    }
+
+    #[test]
+    fn save_writes_show_file() {
+        let root = tempfile::tempdir().unwrap();
+        let show = Show::new(ShowName::new("Merchant of Venice").unwrap());
+
+        show.save(root.path()).unwrap();
+
+        let file = show.path(root.path()).join("show.json");
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "{}");
     }
 }

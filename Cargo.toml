@@ -15,6 +15,7 @@ include = ["LICENSE*"]
 
 [workspace.dependencies]
 fluent-bundle = "0.16"
+jiff = "1.1"
 thiserror ="2.0"
 unic-langid = "0.9"
 

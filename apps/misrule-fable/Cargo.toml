@@ -9,7 +9,12 @@ license.workspace = true
 include.workspace = true
 
 [dependencies]
+jiff.workspace = true
 thiserror.workspace = true
 misrule-core.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27"
+
 [lints]
 workspace = true
