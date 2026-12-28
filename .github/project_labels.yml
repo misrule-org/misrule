@@ -1,0 +1,22 @@
+# Projects
+- name: "app: fable"
+  color: '#AE5033'
+  description: "Issue related to the FABLE application"
+- name: "app: loom"
+  color: '#7895c6'
+  description: "Issue related to the LOOM application"
+- name: "app: lantern"
+  color: '#f0cc5c'
+  description: "Issue related to the LANTERN application"
+- name: "app: chorus"
+  color: '#8259ad'
+  description: "Issue related to the CHORUS application"
+- name: "app: margin"
+  color: '#db8a9f'
+  description: "Issue related to the MARGIN application"
+- name: "app: telltale"
+  color: '#8ebd7e'
+  description: "Issue related to the TELLTALE application"
+- name: "app: dream"
+  color: '#217a75'
+  description: "Issue related to the DREAM application"
