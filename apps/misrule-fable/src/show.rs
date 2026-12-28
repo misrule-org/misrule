@@ -2,6 +2,8 @@
 //! truth and connection.
 
 use std::backtrace::Backtrace;
+use std::fs::File;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
@@ -116,7 +118,7 @@ impl Localize for ShowError {
 }
 
 /// Show
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Show {
     name: ShowName,
 }
@@ -150,6 +152,18 @@ impl Show {
         }
         fs::write(file_path, json)?;
         Ok(())
+    }
+
+    /// Load show file from the given path.
+    ///
+    /// Path should point to the `show.json` root file.
+    pub fn load(path: &Path) -> Result<Self, ShowError> {
+        let file = File::open(path)?;
+        let reader = BufReader::new(file);
+
+        let show: ShowFile = serde_json::from_reader(reader)?;
+
+        Show::try_from(show)
     }
 }
 
@@ -243,5 +257,15 @@ mod test {
         );
     }
 
+    #[test]
+    fn load_reads_show_file() {
+        let root = tempfile::tempdir().unwrap();
+        let show = Show::new(ShowName::new("Merchant of Venice").unwrap());
+
+        show.save(root.path()).unwrap();
+        let loaded =
+            Show::load(&root.path().join(show.name.file_name()).join("show.json")).unwrap();
+        assert_eq!(show, loaded);
+        assert_eq!(show.get_name(), "Merchant of Venice");
     }
 }
