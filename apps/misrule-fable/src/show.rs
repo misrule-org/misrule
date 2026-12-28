@@ -74,12 +74,12 @@ mod test {
         assert_eq!(Show::new(ShowName::new(name).unwrap()).get_name(), name)
     }
 
-    #[test]
-    fn show_name_respects_max_bytes() {
-        let valid_names = ["Merchant of Venice", "Hamlet", "123456-78900_"];
-
-        for name in valid_names {
-            assert!()
-        }
-    }
+    // #[test]
+    // fn show_name_respects_max_bytes() {
+    //     let valid_names = ["Merchant of Venice", "Hamlet", "123456-78900_"];
+    //
+    //     for name in valid_names {
+    //         assert!()
+    //     }
+    // }
 }

@@ -78,6 +78,14 @@ name = "misrule-core"
 version = "0.1.0"
 
 [[package]]
+name = "misrule-fable"
+version = "0.1.0"
+dependencies = [
+ "misrule-core",
+ "thiserror",
+]
+
+[[package]]
 name = "misrule-i18n"
 version = "0.1.0"
 dependencies = [
@@ -145,14 +153,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "server"
-version = "0.1.0"
-dependencies = [
- "misrule-core",
- "thiserror",
 ]
 
 [[package]]

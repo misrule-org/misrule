@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = '3'
-members = ["xtask","crates/misrule-core", "apps/server", "crates/misrule-i18n"]
+members = ["xtask","crates/misrule-core", "apps/misrule-fable", "crates/misrule-i18n"]
 
 [workspace.package]
 authors = ['Victoria B. Sagady <victoria@victoriabsagady.com>']
