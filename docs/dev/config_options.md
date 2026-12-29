@@ -7,7 +7,6 @@ This is a quick catalog of configuration options that get written down every tim
 | Option | Values | Default |
 | --- | --- | ---: |
 | Cue time | `float` | `3.0` |
-| 
 ### Encoding
 
 | Option | Values | Default |
