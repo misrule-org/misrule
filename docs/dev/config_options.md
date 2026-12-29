@@ -1,21 +1,45 @@
-# Config Options
+# Configuration Options
 
-This is a quick catalogue of config options that get written down everytime I think "We will need a toggle for that!".
+This is a quick catalog of configuration options that get written down every time I think "We will need a toggle for that!".
 
-## Options
+## Show Options
 
-| Option | Scope | Values | Default |
-| --- | --- | --- | --- |
-| Encode quality | Show | HAP / HAPQ | ? |
-| Proxy dimensions | Show | per media type | ? |
-| Watch folders | Show | paths | none |
-| Store location | Ingest machine | path | ? |
-| Cache location | Machine | path | ? |
-| Transfer mode | Show | none / background / full | none |
-| Show lock (refuse transfers) | Machine | on / off | off |
-| FABLE holds a full replica | Show | on / off | ? |
-| Redundant replica on another machine | Show | machine / off | off |
-| Package contents | Per export | used pinned / all pinned / all versions | ? |
-| Package includes originals | Per export | on / off | ? |
-| Automatic jj/git commits | Show | on / off | ? |
-| Save undo tree to `.local/` | Show | on / off | ? |
+| Option | Values | Default |
+| --- | --- | ---: |
+| Cue time | `float` | `3.0` |
+| 
+### Encoding
+
+| Option | Values | Default |
+| --- | --- | ---: |
+| Rendition Codec | `HAP` / `HAPQ` | `HAP` |
+| Proxy Codec | `H.264` / `H.265` / `AV1` | `H.264` |
+| Rendition Max Size | `pixel` | 3048 |
+| Proxy Max Size | `pixel` | 1280 |
+| Image Max Size | `pixel` | 2048 |
+| Watch Folders | { `machine`,`path` } | `$USER_FOLDER/MISRULE/watch/` |
+
+### Media Storage & Transfer
+
+| Options | Values | Default |
+| --- | --- | ---: |
+| Transfer mode | `user` / `background` / `full` | `user` |
+| Redundant source backup locations | { `machine`, `path` } / `None` | `None` |
+| Cache location | { `machine`,`path` } | `.local/cache/` |
+| KILN source store location | `path` | `.local/store/` |
+
+### Show File
+
+| Option | Values | Default |
+| --- | --- | ---: |
+| Autosave | `true` / `false` | `true` |
+| Autosave Frequency | `minutes` | `15` |
+| Backup on save | `true` / `false` | `true` |
+| Minimum time between backups | `minutes` | `30` |
+| Maximum backups | `number` | `50` |
+| Export with media | `true` / `false` | `true` |
+| Export with media sources | `true` / `false` | `false` |
+| Export with all media versions | `true` / `false` | `false` |
+| Automatic `jj`/`git` commits | `true` / `false` | `true` |
+| Save undo tree | `true` / `false` | `true` |
+| Undo tree depth | `number` | `1000` |
