@@ -209,6 +209,7 @@ name = "misrule-i18n"
 version = "0.1.0"
 dependencies = [
  "fluent-bundle",
+ "fluent-langneg",
  "misrule-core",
  "thiserror",
  "unic-langid",

@@ -10,6 +10,7 @@ include.workspace = true
 
 [dependencies]
 fluent-bundle.workspace = true
+fluent-langneg.workspace = true
 misrule-core.workspace = true
 thiserror.workspace = true
 unic-langid.workspace = true
