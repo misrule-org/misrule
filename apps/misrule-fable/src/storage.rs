@@ -154,6 +154,15 @@ mod tests {
     }
 
     #[test]
+    fn read_fails_on_missing_file() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("test.json");
+        let error = read_json::<TestFile>(&path).unwrap_err();
+
+        assert!(matches!(error, StorageError::Read { .. }), "got {error:?})");
+    }
+
+    #[test]
     fn read_write_round_trip() {
         let root = tempfile::tempdir().unwrap();
         let file = TestFile {
