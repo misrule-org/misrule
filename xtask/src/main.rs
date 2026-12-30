@@ -1,3 +1,4 @@
+mod languages;
 use std::{env, path::Path, process::Command};
 
 const MIN_LINES: &str = "70";
@@ -20,6 +21,7 @@ fn main() {
             .and_then(|()| doctest())
             .and_then(|()| docs(false))
             .and_then(|()| coverage(false)),
+        "i18n" => i18n(),
         _ => Err(
             "usage: cargo xtask <check|ci|coverage|coverage-open|deny|docs|docs-open|test>".into(),
         ),
@@ -29,6 +31,10 @@ fn main() {
         eprintln!("error: {message}");
         std::process::exit(1);
     }
+}
+
+fn i18n() -> Result {
+    languages::update()
 }
 
 fn deny() -> Result {

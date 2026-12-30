@@ -16,6 +16,9 @@ use unic_langid::LanguageIdentifier;
 /// Default base locale
 pub const BASE_LOCALE: &str = "en-US";
 
+/// Subtags for parsing and validation of locales
+const SUBTAGS: &str = include_str!("../data/language-subtags.txt");
+
 /// Fixed text that has no values and no English of its own.
 struct Label(&'static str);
 
@@ -34,6 +37,7 @@ impl Localize for Label {
 /// Catalogue of localizations which may be pulled into a given app/library.
 pub struct Catalogue {
     bundles: Vec<FluentBundle<FluentResource>>,
+    warnings: Option<Vec<CatalogueWarning>>,
 }
 
 impl std::fmt::Debug for Catalogue {
@@ -52,6 +56,11 @@ impl std::fmt::Debug for Catalogue {
 }
 
 impl Catalogue {
+    /// Returns an array of [`CatalogueWarning`]'s that were raised while building the [`Catalogue`]
+    pub fn warnings(&self) -> &Option<Vec<CatalogueWarning>> {
+        &self.warnings
+    }
+
     /// Loads a [`Catalogue`] with the requested locale string eg `fr-CA`
     ///
     /// An empty `source` list returns a blank catalogue which results in all messaegs
@@ -105,7 +114,10 @@ impl Catalogue {
 
         bundles.push(build_bundle(base, base_sources));
 
-        Ok(Self { bundles })
+        Ok(Self {
+            bundles,
+            warnings: None,
+        })
     }
 
     /// Returns the localized [`String`] for the message which implements the [`Localize`] trait.
@@ -188,6 +200,45 @@ fn parse_locale(locale: &str) -> Result<LanguageIdentifier, CatalogueError> {
             source: Box::new(e),
         })
 }
+fn is_registered(locale: &LanguageIdentifier) -> bool {
+    let has = |subtag: &str| SUBTAGS.lines().any(|line| line == subtag);
+    has(locale.language.as_str())
+        && locale.script.is_none_or(|script| has(script.as_str()))
+        && locale.region.is_none_or(|region| has(region.as_str()))
+}
+
+fn locales_in(dir: &Path) -> io::Result<Vec<LanguageIdentifier>> {
+    let mut locales: Vec<LanguageIdentifier> = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+
+        if entry.file_type()?.is_dir()
+            && let Some(name) = entry.file_name().to_str()
+            && let Ok(locale) = name.parse()
+        {
+            locales.push(locale);
+        }
+    }
+
+    Ok(locales)
+}
+
+fn available_locales(directories: &[PathBuf]) -> Result<Vec<LanguageIdentifier>, CatalogueError> {
+    let mut locales: Vec<LanguageIdentifier> = Vec::new();
+
+    for path in directories {
+        locales.extend(
+            locales_in(path).map_err(|source| CatalogueError::InvalidSourcePath {
+                path: path.to_string_lossy().into(),
+                source,
+            })?,
+        );
+    }
+
+    locales.sort();
+    locales.dedup();
+    Ok(locales)
+}
 
 /// Grab and load all sources requested.
 fn read_sources(dir: &Path, locale: &LanguageIdentifier) -> io::Result<Vec<String>> {
@@ -251,6 +302,20 @@ impl Localize for CatalogueError {
     }
 }
 
+/// Problems found while loading the catalogue which were not severe enough to prevent
+/// load but should be available to the consuming application.
+#[derive(Debug, Error)]
+pub enum CatalogueWarning {
+    /// The folder name is not a locale, or is not in the standard form.
+    #[error("'{name}' in {directory} is not a recognized locale")]
+    UnrecognizedLocale {
+        ///Path to the directory where the name was found.
+        directory: PathBuf,
+        /// name of the unrecognized folder.
+        name: String,
+    },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,6 +349,7 @@ mod tests {
                 "en-US".parse().unwrap(),
                 vec!["not-it = Nope"],
             )],
+            warnings: None,
         };
 
         assert_eq!(catalogue.localize(&FakeMessage), "english fallback");
@@ -296,6 +362,7 @@ mod tests {
                 "en-US".parse().unwrap(),
                 vec!["not-it = Nope"],
             )],
+            warnings: None,
         };
 
         assert_eq!(catalogue.text("fake-message"), "fake-message");
@@ -308,6 +375,7 @@ mod tests {
                 "fr".parse().unwrap(),
                 vec!["fake-message = Bonjour"],
             )],
+            warnings: None,
         };
 
         assert_eq!(catalogue.localize(&FakeMessage), "Bonjour")
@@ -320,7 +388,10 @@ mod tests {
             vec!["fake-message = Shared", "fake-message = App"],
         )];
 
-        let catalogue = Catalogue { bundles };
+        let catalogue = Catalogue {
+            bundles,
+            warnings: None,
+        };
 
         assert_eq!(catalogue.localize(&FakeMessage), "App");
     }
@@ -370,5 +441,15 @@ mod tests {
 
         assert_eq!(catalogue.text("fake-message-2"), "French CA");
         assert_eq!(catalogue.text("fake-message"), "Shared French");
+    }
+
+    #[test]
+    fn is_registered_only_accepts_real_subtags() {
+        for name in ["en-US", "fr", "fr-CA", "es-419", "xh-Hant-TW", "en-XA"] {
+            assert!(is_registered(&name.parse().unwrap()), "{name}");
+        }
+        for name in ["en-UD", "en-UK", "gr", "jp", "shared", "misrule-core"] {
+            assert!(!is_registered(&name.parse().unwrap()), "{name}");
+        }
     }
 }
