@@ -363,4 +363,12 @@ mod tests {
 
         assert!(matches!(error, CatalogueError::InvalidSourcePath { .. }));
     }
+
+    #[test]
+    fn catalogue_locales_build_correct_chain() {
+        let catalogue = Catalogue::load("fr-CA", &[fixture("shared")]).unwrap();
+
+        assert_eq!(catalogue.text("fake-message-2"), "French CA");
+        assert_eq!(catalogue.text("fake-message"), "Shared French");
+    }
 }
