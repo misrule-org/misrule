@@ -53,7 +53,7 @@ All public structs, enums, functions, traits etc. must have accompanying rust do
 let cue_duration = Flicks::from_duration(duration)?;
  ```
 
-❌ Avoid describing what the code is doing.
+🟥 Avoid describing what the code is doing.
 
 ```rust
 // adding time and duration.
