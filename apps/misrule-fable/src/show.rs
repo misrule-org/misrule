@@ -139,7 +139,7 @@ impl Show {
     ///
     /// Path should point to the `show.json` root file.
     pub fn load(path: &Path) -> Result<Self, ShowError> {
-        let show = storage::read_json::<ShowFile>(&path)?;
+        let show = storage::read_json::<ShowFile>(path)?;
         Show::try_from(show)
     }
 }
