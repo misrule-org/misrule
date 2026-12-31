@@ -57,7 +57,7 @@ impl std::fmt::Debug for Catalogue {
 
 impl Catalogue {
     /// Returns an array of [`CatalogueWarning`]'s that were raised while building the [`Catalogue`]
-    pub fn warnings(&self) -> &Vec<CatalogueWarning> {
+    pub fn warnings(&self) -> &[CatalogueWarning] {
         &self.warnings
     }
 
@@ -94,8 +94,8 @@ impl Catalogue {
                 });
             }
         }
-
-        let available = available_locales(locale_directories)?;
+        let mut warnings = Vec::new();
+        let available = available_locales(locale_directories, &mut warnings)?;
         let requested = [requested];
         let chain = negotiate_languages(
             &requested,
@@ -114,10 +114,7 @@ impl Catalogue {
             bundles.push(build_bundle(locale.clone(), sources));
         }
 
-        Ok(Self {
-            bundles,
-            warnings: Vec::new(),
-        })
+        Ok(Self { bundles, warnings })
     }
 
     /// Returns the localized [`String`] for the message which implements the [`Localize`] trait.
@@ -207,32 +204,51 @@ fn is_registered(locale: &LanguageIdentifier) -> bool {
         && locale.region.is_none_or(|region| has(region.as_str()))
 }
 
-fn locales_in(dir: &Path) -> io::Result<Vec<LanguageIdentifier>> {
+fn locales_in(
+    dir: &Path,
+    warnings: &mut Vec<CatalogueWarning>,
+) -> io::Result<Vec<LanguageIdentifier>> {
     let mut locales: Vec<LanguageIdentifier> = Vec::new();
+
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
 
-        if entry.file_type()?.is_dir()
-            && let Some(name) = entry.file_name().to_str()
-            && let Ok(locale) = name.parse()
-        {
-            locales.push(locale);
+        if !entry.file_type()?.is_dir() {
+            continue;
         }
+
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let locale = name.parse::<LanguageIdentifier>().ok();
+
+        let recognized = locale
+            .as_ref()
+            .is_some_and(|locale| locale.to_string() == name && is_registered(locale));
+        if !recognized {
+            warnings.push(CatalogueWarning::UnrecognizedLocale {
+                directory: dir.to_path_buf(),
+                name,
+            });
+        }
+
+        locales.extend(locale);
     }
 
     Ok(locales)
 }
 
-fn available_locales(directories: &[PathBuf]) -> Result<Vec<LanguageIdentifier>, CatalogueError> {
+fn available_locales(
+    directories: &[PathBuf],
+    warnings: &mut Vec<CatalogueWarning>,
+) -> Result<Vec<LanguageIdentifier>, CatalogueError> {
     let mut locales: Vec<LanguageIdentifier> = Vec::new();
 
     for path in directories {
-        locales.extend(
-            locales_in(path).map_err(|source| CatalogueError::InvalidSourcePath {
+        locales.extend(locales_in(path, warnings).map_err(|source| {
+            CatalogueError::InvalidSourcePath {
                 path: path.to_string_lossy().into(),
                 source,
-            })?,
-        );
+            }
+        })?);
     }
 
     locales.sort();
@@ -451,5 +467,15 @@ mod tests {
         for name in ["en-UD", "en-UK", "gr", "jp", "shared", "misrule-core"] {
             assert!(!is_registered(&name.parse().unwrap()), "{name}");
         }
+    }
+
+    #[test]
+    fn unregistered_locale_returns_warning() {
+        let catalogue = Catalogue::load("en-US", &[fixture("registered")]).unwrap();
+
+        assert!(matches!(
+                catalogue.warnings(),
+            [CatalogueWarning::UnrecognizedLocale { name, ..}] if name == "en-UD"
+        ));
     }
 }
