@@ -10,6 +10,8 @@ use misrule_core::localize::{Localizable, Localize};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::storage::{self, StorageError};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShowName(Box<str>);
 
@@ -87,16 +89,8 @@ pub enum ShowError {
     EmptyShowName,
     #[error("Name exceeds maximum bytes: Max: {max} Got: {got}")]
     ShowNameTooLong { max: usize, got: usize },
-    #[error("Serialization error occurred: {source}")]
-    SerializationError {
-        #[from]
-        source: serde_json::Error,
-    },
-    #[error("An Io error has occurred: {source}")]
-    Io {
-        #[from]
-        source: io::Error,
-    },
+    #[error("Error with storage operation")]
+    Storage(#[from] StorageError),
 }
 
 impl Localize for ShowError {
@@ -106,11 +100,8 @@ impl Localize for ShowError {
             Self::ShowNameTooLong { max, got } => Localizable::new("showname-too-long")
                 .with("max", *max)
                 .with("got", *got),
-            Self::SerializationError { source } => {
-                Localizable::new("show-error-serialization").with("source", source.to_string())
-            }
-            Self::Io { source } => {
-                Localizable::new("show-error-io").with("source", source.to_string())
+            Self::Storage(source) => {
+                Localizable::new("show-storage-error").with("source", source.to_string())
             }
         }
     }
@@ -143,13 +134,7 @@ impl Show {
         let file_path = self.path(root).join("show.json");
 
         let show_file = ShowFile::from(self);
-        let json = serde_json::to_string_pretty(&show_file)
-            .map_err(|e| ShowError::SerializationError { source: e })?;
-
-        if let Some(parent) = file_path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(file_path, json)?;
+        storage::write_json(&file_path, &show_file)?;
         Ok(())
     }
 
@@ -157,11 +142,7 @@ impl Show {
     ///
     /// Path should point to the `show.json` root file.
     pub fn load(path: &Path) -> Result<Self, ShowError> {
-        let file = File::open(path)?;
-        let reader = BufReader::new(file);
-
-        let show: ShowFile = serde_json::from_reader(reader)?;
-
+        let show = storage::read_json::<ShowFile>(&path)?;
         Show::try_from(show)
     }
 }
