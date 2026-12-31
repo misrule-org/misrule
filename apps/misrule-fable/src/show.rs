@@ -1,10 +1,7 @@
 //! The show is the core of the server, the central point of
 //! truth and connection.
 
-use std::fs::File;
-use std::io::BufReader;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use misrule_core::localize::{Localizable, Localize};
 use serde::{Deserialize, Serialize};
