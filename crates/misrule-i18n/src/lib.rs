@@ -4,12 +4,12 @@
 //! This crate provides i18n abstraction to handle localization using an underlying
 //! localization engine such as Fluent.
 
-use std::path::{Path, PathBuf};
-use std::{fs, io};
-
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentArgs, FluentResource};
+use fluent_langneg::{NegotiationStrategy, negotiate_languages};
 use misrule_core::localize::{self, Localizable, Localize};
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 use thiserror::Error;
 use unic_langid::LanguageIdentifier;
 
@@ -37,7 +37,7 @@ impl Localize for Label {
 /// Catalogue of localizations which may be pulled into a given app/library.
 pub struct Catalogue {
     bundles: Vec<FluentBundle<FluentResource>>,
-    warnings: Option<Vec<CatalogueWarning>>,
+    warnings: Vec<CatalogueWarning>,
 }
 
 impl std::fmt::Debug for Catalogue {
@@ -57,7 +57,7 @@ impl std::fmt::Debug for Catalogue {
 
 impl Catalogue {
     /// Returns an array of [`CatalogueWarning`]'s that were raised while building the [`Catalogue`]
-    pub fn warnings(&self) -> &Option<Vec<CatalogueWarning>> {
+    pub fn warnings(&self) -> &Vec<CatalogueWarning> {
         &self.warnings
     }
 
@@ -80,43 +80,43 @@ impl Catalogue {
     pub fn load(locale: &str, locale_directories: &[PathBuf]) -> Result<Self, CatalogueError> {
         let requested = parse_locale(locale)?;
         let base = parse_locale(BASE_LOCALE)?;
-        let mut bundles = Vec::new();
-
-        let mut base_sources = Vec::new();
-
         let read = |dir: &Path, locale: &LanguageIdentifier| {
-            read_sources(dir, locale).map_err(|error| CatalogueError::InvalidSourcePath {
+            read_sources(dir, locale).map_err(|source| CatalogueError::InvalidSourcePath {
                 path: dir.to_string_lossy().to_string(),
-                source: error,
+                source,
             })
         };
 
         for dir in locale_directories {
-            let sources = read(dir, &base)?;
-            if sources.is_empty() {
+            if read(dir, &base)?.is_empty() {
                 return Err(CatalogueError::MissingBaseLocale {
                     directory: dir.clone(),
                 });
             }
-
-            base_sources.extend(sources);
         }
 
-        if requested != base {
-            let mut requested_sources = Vec::new();
+        let available = available_locales(locale_directories)?;
+        let requested = [requested];
+        let chain = negotiate_languages(
+            &requested,
+            &available,
+            Some(&base),
+            NegotiationStrategy::Filtering,
+        );
+
+        let mut bundles = Vec::new();
+
+        for locale in chain {
+            let mut sources = Vec::new();
             for dir in locale_directories {
-                requested_sources.extend(read(dir, &requested)?);
+                sources.extend(read(dir, locale)?);
             }
-            if !requested_sources.is_empty() {
-                bundles.push(build_bundle(requested, requested_sources));
-            }
+            bundles.push(build_bundle(locale.clone(), sources));
         }
-
-        bundles.push(build_bundle(base, base_sources));
 
         Ok(Self {
             bundles,
-            warnings: None,
+            warnings: Vec::new(),
         })
     }
 
@@ -349,7 +349,7 @@ mod tests {
                 "en-US".parse().unwrap(),
                 vec!["not-it = Nope"],
             )],
-            warnings: None,
+            warnings: Vec::new(),
         };
 
         assert_eq!(catalogue.localize(&FakeMessage), "english fallback");
@@ -362,7 +362,7 @@ mod tests {
                 "en-US".parse().unwrap(),
                 vec!["not-it = Nope"],
             )],
-            warnings: None,
+            warnings: Vec::new(),
         };
 
         assert_eq!(catalogue.text("fake-message"), "fake-message");
@@ -375,7 +375,7 @@ mod tests {
                 "fr".parse().unwrap(),
                 vec!["fake-message = Bonjour"],
             )],
-            warnings: None,
+            warnings: Vec::new(),
         };
 
         assert_eq!(catalogue.localize(&FakeMessage), "Bonjour")
@@ -390,7 +390,7 @@ mod tests {
 
         let catalogue = Catalogue {
             bundles,
-            warnings: None,
+            warnings: Vec::new(),
         };
 
         assert_eq!(catalogue.localize(&FakeMessage), "App");
