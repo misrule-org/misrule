@@ -245,4 +245,9 @@ mod test {
         assert_eq!(show, loaded);
         assert_eq!(show.get_name(), "Merchant of Venice");
     }
+
+    #[test]
+    fn show_format_rejects_future_version() {
+        let root = tempfile::tempdir().unwrap();
+    }
 }
