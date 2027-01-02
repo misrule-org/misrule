@@ -139,7 +139,7 @@ impl Show {
     ///
     /// Path should point to the `show.json` root file.
     pub fn load(path: &Path) -> Result<Self, ShowError> {
-        let show = storage::read_json::<ShowFile>(path)?;
+        let show = storage::read_json::<ShowFile>(path, &storage::SHOW_FORMAT.show)?;
         Show::try_from(show)
     }
 }
@@ -244,10 +244,5 @@ mod test {
             Show::load(&root.path().join(show.name.file_name()).join("show.json")).unwrap();
         assert_eq!(show, loaded);
         assert_eq!(show.get_name(), "Merchant of Venice");
-    }
-
-    #[test]
-    fn show_format_rejects_future_version() {
-        let root = tempfile::tempdir().unwrap();
     }
 }

@@ -1,0 +1,15 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://misrule.live/show.v1.json",
+    "title": "Show",
+    "description": "A FABLE show file",
+    "type": "object",
+    "properties": {
+        "name": {
+            "description": "The name of the show",
+            "type": "string"
+        }
+    },
+    "required": ["name"],
+    "additionalProperties": false
+}
