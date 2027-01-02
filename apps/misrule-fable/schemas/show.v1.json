@@ -5,11 +5,15 @@
     "description": "A FABLE show file",
     "type": "object",
     "properties": {
+        "format": {
+            "description": "The show file format",
+            "type": "number"
+        },
         "name": {
             "description": "The name of the show",
             "type": "string"
         }
     },
-    "required": ["name"],
+    "required": ["format", "name"],
     "additionalProperties": false
 }

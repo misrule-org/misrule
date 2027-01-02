@@ -146,12 +146,14 @@ impl Show {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct ShowFile {
+    format: u32,
     name: String,
 }
 
 impl From<&Show> for ShowFile {
     fn from(show: &Show) -> Self {
         ShowFile {
+            format: storage::SHOW_FORMAT.version,
             name: show.name.as_str().to_owned(),
         }
     }
@@ -221,17 +223,18 @@ mod test {
     }
 
     #[test]
-    fn save_writes_show_file() {
+    fn save_writes_show_file_with_current_format() {
         let root = tempfile::tempdir().unwrap();
         let show = Show::new(ShowName::new("Merchant of Venice").unwrap());
 
         show.save(root.path()).unwrap();
 
         let file = show.path(root.path()).join("show.json");
-        assert_eq!(
-            std::fs::read_to_string(file).unwrap(),
-            "{\n  \"name\": \"Merchant of Venice\"\n}"
-        );
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+
+        assert_eq!(saved["format"], storage::SHOW_FORMAT.version);
+        assert_eq!(saved["name"], "Merchant of Venice");
     }
 
     #[test]
